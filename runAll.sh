@@ -14,7 +14,7 @@ print_usage() {
     cat <<EOF
 Usage: $(basename "$0") [OPTIONS] [RUNS] [ITERATIONS]
 
-Executes all three benchmarks (GEMM, Jacobi, Multigrid) in sequence.
+Executes all four benchmarks (GEMM, Jacobi, Multigrid, NBody) in sequence.
 
 Arguments:
   RUNS                 Number of test runs per configuration (default: 1)
@@ -24,7 +24,7 @@ Options:
   -r, --runs N         Set number of runs (overrides RUNS env var)
   -i, --iterations N   Set number of iterations (overrides ITERATIONS env var)
   -m, --modes MODES    Execution modes, e.g. "gpu tensorcores" (default: "gpu tensorcores")
-  -b, --benchmark NAME Run only specific benchmark: gemm, jacobi, multigrid, or all
+  -b, --benchmark NAME Run only specific benchmark: gemm, jacobi, multigrid, nbody, or all
                        (can be specified multiple times)
   -h, --help           Display this help message and exit
 
@@ -34,8 +34,8 @@ Environment Variables:
   EXEC_MODES           Default execution modes (default: "gpu tensorcores")
 
 Examples:
-  ./$(basename "$0")                      # Run all 3 benchmarks with defaults (GPU & Tensor Cores)
-  ./$(basename "$0") 3 50                 # Run all 3 with RUNS=3, ITERATIONS=50
+  ./$(basename "$0")                      # Run all 4 benchmarks with defaults (GPU & Tensor Cores)
+  ./$(basename "$0") 3 50                 # Run all 4 with RUNS=3, ITERATIONS=50
   RUNS=2 ITERATIONS=200 ./$(basename "$0") # Run using environment variables
   ./$(basename "$0") --runs 5 --benchmark gemm --benchmark jacobi
 EOF
@@ -128,11 +128,13 @@ fi
 run_gemm=false
 run_jacobi=false
 run_multigrid=false
+run_nbody=false
 
 if [[ ${#selected_benchmarks[@]} -eq 0 ]]; then
     run_gemm=true
     run_jacobi=true
     run_multigrid=true
+    run_nbody=true
 else
     for bm in "${selected_benchmarks[@]}"; do
         case "$bm" in
@@ -145,13 +147,17 @@ else
             multigrid)
                 run_multigrid=true
                 ;;
+            nbody)
+                run_nbody=true
+                ;;
             all)
                 run_gemm=true
                 run_jacobi=true
                 run_multigrid=true
+                run_nbody=true
                 ;;
             *)
-                printf '[ERROR] Unknown benchmark: "%s". Valid choices: gemm, jacobi, multigrid, all\n' "$bm" >&2
+                printf '[ERROR] Unknown benchmark: "%s". Valid choices: gemm, jacobi, multigrid, nbody, all\n' "$bm" >&2
                 exit 2
                 ;;
         esac
@@ -176,11 +182,12 @@ printf '           NVIDIA Tensor Core Generic Algorithm Benchmarks            \n
 printf '======================================================================\n'
 printf '  GPU:        %s\n' "$gpu_name"
 printf '  Runs:       %s\n' "$runs"
-printf '  Iterations: %s (Jacobi & Multigrid)\n' "$iterations"
+printf '  Iterations: %s (Jacobi & Multigrid; NBody steps)\n' "$iterations"
 printf '  Modes:      %s\n' "$modes"
 printf '  GEMM:       %s\n' "$([ "$run_gemm" = true ] && echo "YES" || echo "SKIP")"
 printf '  Jacobi:     %s\n' "$([ "$run_jacobi" = true ] && echo "YES" || echo "SKIP")"
 printf '  Multigrid:  %s\n' "$([ "$run_multigrid" = true ] && echo "YES" || echo "SKIP")"
+printf '  NBody:      %s\n' "$([ "$run_nbody" = true ] && echo "YES" || echo "SKIP")"
 printf '======================================================================\n\n'
 
 format_duration() {
@@ -249,6 +256,14 @@ else
     bm_duration["Multigrid"]="0"
 fi
 
+# Execute NBody
+if [[ "$run_nbody" == true ]]; then
+    run_suite "NBody" "$script_dir/NBody/runNBody.sh"
+else
+    bm_status["NBody"]="SKIPPED"
+    bm_duration["NBody"]="0"
+fi
+
 total_end_time=$(date +%s)
 total_duration=$(( total_end_time - total_start_time ))
 
@@ -258,7 +273,7 @@ printf '======================================================================\n
 printf '%-15s %-25s %-12s\n' "Benchmark" "Status" "Duration"
 printf '%-15s %-25s %-12s\n' "---------------" "-------------------------" "------------"
 
-for name in "GEMM" "Jacobi" "Multigrid"; do
+for name in "GEMM" "Jacobi" "Multigrid" "NBody"; do
     printf '%-15s %-25s %-12s\n' \
         "$name" \
         "${bm_status[$name]}" \
