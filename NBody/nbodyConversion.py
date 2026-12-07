@@ -40,7 +40,7 @@ class NBodyStep(nn.Module):
   def forward(self, pos, vel, mass, dt):
     pos_c = pos - pos.mean(dim=0, keepdim=True)
     vel_c = vel - vel.mean(dim=0, keepdim=True)
-    s = pos_c.abs().amax() / self.range_target
+    s = torch.max(pos_c.abs().reshape(-1), dim=0).values / self.range_target
     s = torch.where(s < 1e-3, torch.full_like(s, 1e-3), s)
     ps = pos_c / s
     vs = vel_c / s
